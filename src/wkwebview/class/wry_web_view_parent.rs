@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: MIT
 
 #[cfg(target_os = "macos")]
+use std::{fs::OpenOptions, io::Write};
+
+#[cfg(target_os = "macos")]
 use objc2::DefinedClass;
 use objc2::{define_class, msg_send, rc::Retained, MainThreadOnly};
 #[cfg(target_os = "macos")]
@@ -17,6 +20,9 @@ pub struct WryWebViewParentIvars {
   #[cfg(target_os = "macos")]
   traffic_light_inset: std::cell::Cell<Option<(f64, f64)>>,
 }
+
+#[cfg(target_os = "macos")]
+const TRAFFIC_LIGHT_LOG_PATH: &str = "/tmp/listen-traffic-lights.log";
 
 define_class!(
   #[unsafe(super(NSView))]
@@ -196,7 +202,7 @@ pub(crate) unsafe fn debug_log_traffic_lights(window: &NSWindow, reason: &str) {
     .and_then(|view| view.superview())
     .map(|view| NSView::frame(&view));
 
-  eprintln!(
+  append_traffic_light_log_line(&format!(
     "[wry traffic-lights] {reason} window=({:.1},{:.1},{:.1},{:.1}) close={:?} mini={:?} zoom={:?} titlebar={:?}",
     window_frame.origin.x,
     window_frame.origin.y,
@@ -206,12 +212,27 @@ pub(crate) unsafe fn debug_log_traffic_lights(window: &NSWindow, reason: &str) {
     mini_frame,
     zoom_frame,
     titlebar_frame
-  );
+  ));
 }
 
 #[cfg(target_os = "macos")]
 pub(crate) fn debug_log_message(message: &str) {
   if cfg!(debug_assertions) {
-    eprintln!("[wry traffic-lights] {message}");
+    append_traffic_light_log_line(&format!("[wry traffic-lights] {message}"));
+  }
+}
+
+#[cfg(target_os = "macos")]
+fn append_traffic_light_log_line(line: &str) {
+  if !cfg!(debug_assertions) {
+    return;
+  }
+
+  if let Ok(mut file) = OpenOptions::new()
+    .create(true)
+    .append(true)
+    .open(TRAFFIC_LIGHT_LOG_PATH)
+  {
+    let _ = writeln!(file, "{line}");
   }
 }

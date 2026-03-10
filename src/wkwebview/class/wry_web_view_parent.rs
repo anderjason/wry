@@ -193,9 +193,9 @@ pub(crate) unsafe fn debug_log_traffic_lights(window: &NSWindow, reason: &str) {
   let zoom = window.standardWindowButton(NSWindowButton::ZoomButton);
 
   let window_frame = window.frame();
-  let close_frame = close.as_ref().map(NSView::frame);
-  let mini_frame = mini.as_ref().map(NSView::frame);
-  let zoom_frame = zoom.as_ref().map(NSView::frame);
+  let close_frame = close.as_ref().map(|button| NSView::frame(button));
+  let mini_frame = mini.as_ref().map(|button| NSView::frame(button));
+  let zoom_frame = zoom.as_ref().map(|button| NSView::frame(button));
   let titlebar_frame = close
     .as_ref()
     .and_then(|button| button.superview())

@@ -45,6 +45,22 @@ define_class!(
     }
 
     #[cfg(target_os = "macos")]
+    #[unsafe(method(viewDidMoveToWindow))]
+    fn view_did_move_to_window(&self) {
+      debug_log_message("WryWebViewParent viewDidMoveToWindow");
+      unsafe {
+        let () = msg_send![super(self), viewDidMoveToWindow];
+      }
+      if let Some(window) = self.window() {
+        unsafe {
+          debug_log_traffic_lights(&window, "after viewDidMoveToWindow");
+        }
+      } else {
+        debug_log_message("WryWebViewParent viewDidMoveToWindow window=none");
+      }
+    }
+
+    #[cfg(target_os = "macos")]
     #[unsafe(method(setFrameSize:))]
     fn set_frame_size(&self, new_size: NSSize) {
       debug_log_message(&format!(

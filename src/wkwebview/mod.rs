@@ -18,7 +18,7 @@ mod ios;
 mod class;
 pub use class::wry_web_view::WryWebView;
 #[cfg(target_os = "macos")]
-use class::wry_web_view_parent::WryWebViewParent;
+use class::wry_web_view_parent::{debug_log_message, debug_log_traffic_lights, WryWebViewParent};
 use class::{
   document_title_changed_observer::*,
   url_scheme_handler,
@@ -648,6 +648,10 @@ r#"Object.defineProperty(window, 'ipc', {
           let ns_window = ns_view.window().unwrap();
 
           let parent_view = WryWebViewParent::new(mtm);
+          debug_log_message("creating WryWebViewParent");
+          unsafe {
+            debug_log_traffic_lights(&ns_window, "before parent_view.set_traffic_light_inset");
+          }
 
           if let Some(position) = pl_attrs.traffic_light_inset {
             parent_view.set_traffic_light_inset(&ns_window, position);
@@ -661,7 +665,11 @@ r#"Object.defineProperty(window, 'ipc', {
 
           // Tell the webview receive keyboard events in the window.
           // See https://github.com/tauri-apps/wry/issues/739
+          debug_log_message("calling ns_window.setContentView(parent_view)");
           ns_window.setContentView(Some(&parent_view));
+          unsafe {
+            debug_log_traffic_lights(&ns_window, "after ns_window.setContentView(parent_view)");
+          }
           ns_window.makeFirstResponder(Some(&webview));
 
           w.parent_view = Some(parent_view);

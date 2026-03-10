@@ -122,6 +122,8 @@ pub unsafe fn inset_traffic_lights(window: &NSWindow, x: f64, y: f64) {
 
   let close_rect = NSView::frame(&close);
   let mut title_bar_rect = NSView::frame(&title_bar_container_view);
+  // Match Tao's forked semantics so both macOS hosting paths treat `(x, y)` as
+  // a true top-left inset for the traffic-light row.
   let title_bar_frame_height = title_bar_rect.size.height.max(close_rect.size.height + y);
   title_bar_rect.size.height = title_bar_frame_height;
   title_bar_rect.origin.y = window.frame().size.height - title_bar_frame_height;
@@ -137,6 +139,8 @@ pub unsafe fn inset_traffic_lights(window: &NSWindow, x: f64, y: f64) {
   for (i, button) in window_buttons.into_iter().enumerate() {
     let mut rect = NSView::frame(&button);
     rect.origin.x = x + (i as f64 * space_between);
+    // AppKit expects a bottom-origin frame, so translate the requested top
+    // inset into the corresponding bottom-based Y coordinate.
     rect.origin.y = title_bar_frame_height - rect.size.height - y;
     button.setFrameOrigin(rect.origin);
   }

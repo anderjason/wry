@@ -199,6 +199,17 @@ impl InnerWebView {
   ) -> Result<Self> {
     let mtm = MainThreadMarker::new().ok_or(Error::NotMainThread)?;
 
+    #[cfg(target_os = "macos")]
+    debug_log_message(&format!(
+      "EARLY wry::InnerWebView::new_ns_view ns_view={:p} is_child={} visible={} has_url={} has_html={} traffic_light_inset={:?}",
+      ns_view,
+      is_child,
+      attributes.visible,
+      attributes.url.is_some(),
+      attributes.html.is_some(),
+      pl_attrs.traffic_light_inset
+    ));
+
     let webview_id = attributes
       .id
       .map(|id| id.to_string())

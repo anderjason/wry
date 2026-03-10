@@ -9,7 +9,7 @@ use objc2::{define_class, msg_send, rc::Retained, MainThreadOnly};
 use objc2_app_kit::{NSApplication, NSEvent, NSView, NSWindow, NSWindowButton};
 use objc2_foundation::MainThreadMarker;
 #[cfg(target_os = "macos")]
-use objc2_foundation::NSRect;
+use objc2_foundation::{NSRect, NSSize};
 #[cfg(target_os = "ios")]
 use objc2_ui_kit::UIView as NSView;
 
@@ -40,9 +40,25 @@ define_class!(
     #[cfg(target_os = "macos")]
     #[unsafe(method(drawRect:))]
     fn draw(&self, _dirty_rect: NSRect) {
-      if let Some((x, y)) = self.ivars().traffic_light_inset.get() {
-        unsafe { inset_traffic_lights(&self.window().unwrap(), x, y) };
+      self.update_traffic_light_inset();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[unsafe(method(viewDidMoveToWindow))]
+    fn view_did_move_to_window(&self) {
+      unsafe {
+        let () = msg_send![super(self), viewDidMoveToWindow];
       }
+      self.update_traffic_light_inset();
+    }
+
+    #[cfg(target_os = "macos")]
+    #[unsafe(method(setFrameSize:))]
+    fn set_frame_size(&self, new_size: NSSize) {
+      unsafe {
+        let () = msg_send![super(self), setFrameSize: new_size];
+      }
+      self.update_traffic_light_inset();
     }
   }
 );
@@ -70,6 +86,21 @@ impl WryWebViewParent {
       inset_traffic_lights(ns_window, position.x, position.y);
     }
   }
+
+  #[cfg(target_os = "macos")]
+  fn update_traffic_light_inset(&self) {
+    let Some((x, y)) = self.ivars().traffic_light_inset.get() else {
+      return;
+    };
+
+    let Some(window) = self.window() else {
+      return;
+    };
+
+    unsafe {
+      inset_traffic_lights(&window, x, y);
+    }
+  }
 }
 
 #[cfg(target_os = "macos")]
@@ -89,8 +120,10 @@ pub unsafe fn inset_traffic_lights(window: &NSWindow, x: f64, y: f64) {
   let title_bar_container_view = close.superview().unwrap().superview().unwrap();
 
   let close_rect = NSView::frame(&close);
-  let title_bar_frame_height = close_rect.size.height + y;
   let mut title_bar_rect = NSView::frame(&title_bar_container_view);
+  // Match Tao's top-left inset semantics so the hosting mode does not change
+  // where the traffic-light row lands.
+  let title_bar_frame_height = title_bar_rect.size.height.max(close_rect.size.height + y);
   title_bar_rect.size.height = title_bar_frame_height;
   title_bar_rect.origin.y = window.frame().size.height - title_bar_frame_height;
   title_bar_container_view.setFrame(title_bar_rect);
@@ -105,6 +138,9 @@ pub unsafe fn inset_traffic_lights(window: &NSWindow, x: f64, y: f64) {
   for (i, button) in window_buttons.into_iter().enumerate() {
     let mut rect = NSView::frame(&button);
     rect.origin.x = x + (i as f64 * space_between);
+    // AppKit expects a bottom-origin frame, so translate the requested top
+    // inset into the corresponding bottom-based Y coordinate.
+    rect.origin.y = title_bar_frame_height - rect.size.height - y;
     button.setFrameOrigin(rect.origin);
   }
 }
